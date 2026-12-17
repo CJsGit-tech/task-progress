@@ -3,6 +3,7 @@
 import hashlib, json, os, re, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 import engine
 import native
 
@@ -77,6 +78,14 @@ def panel_target(chat, url, tabs):
     return stale or (target, "open")
 
 
+class LoopbackHTTPServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer calls getfqdn even for 127.0.0.1. Keep startup local
+        # on Macs whose resolver stalls on reverse lookups.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def open_view(chat):
     if chat in views:
         return views[chat][1]
@@ -145,7 +154,7 @@ def open_view(chat):
 
         do_POST = do_GET
 
-    http = ThreadingHTTPServer(("127.0.0.1", 0), Panel)
+    http = LoopbackHTTPServer(("127.0.0.1", 0), Panel)
     http.last_render = None
     host = "127.0.0.1:" + str(http.server_port)
     origin = "http://" + host

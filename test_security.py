@@ -64,7 +64,9 @@ class Privacy(unittest.TestCase):
             ))
 
     def test_local_only_and_chat_scoped(self):
-        with patch("socket.socket.connect", side_effect=AssertionError("outbound")):
+        with patch("socket.socket.connect", side_effect=AssertionError("outbound")), patch(
+            "socket.getfqdn", side_effect=AssertionError("loopback must not perform reverse DNS")
+        ):
             server.dispatch("a", "create", fixture())
             server.dispatch("b", "create", dict(fixture(), title="Other chat"))
             url = urlsplit(server.open_view("a"))

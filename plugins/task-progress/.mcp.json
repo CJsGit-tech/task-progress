@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "progress": {
+      "command": "python3",
+      "args": [
+        "-B",
+        "server.py"
+      ],
+      "cwd": "."
+    }
+  }
+}

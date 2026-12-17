@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Task Progress</title>
+<style>
+:root{color-scheme:dark;--bg:#171819;--surface:#202123;--line:#343639;--muted:#a5aaaf;--green:#75dab1;--blue:#95c4ff;--red:#ff998f;--yellow:#f0c385}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:650px;background:var(--bg);color:#f2f3f5;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+header,summary,.row,.stats,.tools,.label{display:flex;align-items:center;gap:9px}
+header{padding:15px 17px;border-bottom:1px solid var(--line);font-weight:600}
+header svg{color:var(--green)}
+#live{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400}
+#live:before{display:inline-block;content:"";width:6px;height:6px;background:currentColor;border-radius:50%;margin-right:6px;vertical-align:2px}
+#live.ready:before{background:var(--green)}
+#live.offline{color:var(--yellow)}
+#activity:not(:empty){position:sticky;top:0;z-index:2;padding:11px 17px 13px;background:#1b222b;border-bottom:1px solid #2a3a4b}
+#activity[data-tone=passed]{background:#182824;border-color:#264039}
+#activity[data-tone=blocked]{background:#2c241c;border-color:#423425}
+#activity strong{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--blue)}
+#activity strong:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+#activity[data-tone=passed] strong{color:var(--green)}
+#activity[data-tone=blocked] strong{color:var(--yellow)}
+#activity time{margin-left:auto;font-weight:400;color:#b3bbc4;font-variant-numeric:tabular-nums;font-size:11px}
+#activity .subject{margin-top:4px;font-size:14px;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#activity .next{margin-top:3px;color:#b3bbc4;font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){
+  #activity[data-tone=active] strong:before{animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:0 0 0 4px #95c4ff2b}}
+}
+body:has(#live.offline) .icon.running{animation:none}
+main{padding:20px 17px}
+h1{font-size:18px;line-height:1.3;letter-spacing:-.35px;margin:0 0 12px}
+h2{font-size:13px;color:var(--muted);font-weight:500;margin:24px 0 5px;padding-top:16px;border-top:1px solid var(--line)}
+.stats{justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.meter{display:flex;gap:3px;margin:9px 0 18px}
+.meter i{height:5px;border-radius:3px;flex:1;background:#383b3e}
+.meter i.passed{background:var(--green)}
+.meter i.running{background:var(--blue)}
+.meter i.failed{background:var(--red)}
+summary,.row{list-style:none;padding:10px 4px;font-weight:500;min-height:38px;border-radius:6px}
+summary::-webkit-details-marker{display:none}
+summary{cursor:pointer}
+summary:hover,button:hover{background:#ffffff0b}
+summary:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+summary:after{content:"";display:block;flex:none;width:5px;height:5px;border-right:1.5px solid #93989c;border-bottom:1.5px solid #93989c;transform:rotate(-45deg);margin:0 4px 0 auto}
+details[open]>summary:after{transform:rotate(45deg)}
+summary:has(.count):after{margin-left:0}
+.count{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap;font-weight:400;font-variant-numeric:tabular-nums}
+.icon{flex:none;display:grid;place-items:center;width:16px;height:16px;font:600 11px/1 sans-serif;border:1.5px dashed #85898f;border-radius:50%;color:var(--muted)}
+.icon.passed{background:var(--green);color:#11241d;border:none}
+.icon.running{border:2px solid #466180;border-top-color:var(--blue);border-right-color:var(--blue);animation:spin 1.3s linear infinite}
+.icon.failed{color:var(--red);border:1.5px solid}
+.icon.blocked,.icon.skipped{color:var(--yellow);border:1.5px solid}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.icon.running{animation:none}}
+.tests{border-left:1px solid var(--line);padding-left:10px;margin:0 0 9px 11px}
+.tests summary{font-size:13px;font-weight:400;padding:7px 5px;min-height:34px;gap:7px}
+.tests .icon{width:13px;height:13px;font-size:10px}
+.kind{font:600 10px ui-monospace,monospace;color:var(--muted);background:#2d2f33;border-radius:4px;padding:3px 4px;text-transform:uppercase}
+[data-status=passed]{color:#c7cdce}
+[data-status=failed]{color:var(--red)}
+[data-status=blocked],[data-status=skipped]{color:var(--yellow)}
+.detail{padding:11px 12px 13px;background:var(--surface);border-radius:10px;margin:4px 0 9px;font-size:13px;white-space:pre-wrap}
+.label{color:var(--muted);font-size:12px;margin-bottom:3px}
+.label:not(:first-child){margin-top:11px}
+code{display:block;font:12px/1.5 ui-monospace,monospace}
+.tools{flex-wrap:wrap;gap:6px;margin-top:12px}
+button{color:inherit;border:1px solid #45494e;font:inherit;font-size:12px;font-weight:500;padding:6px 10px;border-radius:7px;background:#292b2e;cursor:pointer}
+button:first-child{color:var(--blue)}
+button:disabled{opacity:.6;cursor:default}
+.hint,#warning,.empty{color:var(--muted);font-size:12px}
+.hint:not(:empty){margin-top:8px}
+#warning:not(:empty){padding:10px 17px;color:var(--yellow);background:#322b21}
+.archive>summary{font-size:13px;color:#ccd1d4}
+.archive>section{padding:10px 0 0 8px}
+.empty{padding:32px 8px;text-align:center;font-size:14px}
+
+#locale{margin-left:auto;padding:3px 7px;background:transparent;color:var(--muted)}
+#locale:hover{color:var(--blue)}
+#live{margin-left:3px}
+#activity time,#activity .next{color:var(--muted)}
+@media(prefers-color-scheme:light){
+  :root{color-scheme:light;--bg:#fff;--surface:#f3f5f8;--line:#dfe4ea;--muted:#566371;--green:#087453;--blue:#185aa8;--red:#ac322a;--yellow:#885414}
+  body{color:#18232f}
+  #activity:not(:empty){background:#edf5ff;border-color:#d0e4fb}
+  #activity[data-tone=passed]{background:#edf9f4;border-color:#c5e6d8}
+  #activity[data-tone=blocked],#warning:not(:empty){background:#fff7e9;border-color:#f6ddb4}
+  [data-status=passed],.archive>summary{color:#374758}
+  .meter i,.kind{background:#e1e7ed}
+  .icon.passed{color:#fff}
+  .icon.running{border-color:#c7dbf0;border-top-color:var(--blue);border-right-color:var(--blue)}
+  button{background:white;border-color:#b6c2cf}
+  summary:hover,button:hover{background:#e4eaf2}
+}
+</style>
+<header><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 5 2 2 4-5m2 3h8M10 14h8"/><circle cx="4.5" cy="14" r="2.5"/></svg>Task Progress<button type="button" id="locale">繁中</button><span id="live" role="status">Connecting</span></header>
+<div id="warning" role="alert"></div>
+<div id="activity" role="status" aria-live="polite" aria-atomic="true"></div>
+<main><div class="empty">Loading this chat’s plans…</div></main>
+<script>
+'use strict';
+const main=document.querySelector('main'),live=document.querySelector('#live');
+const translations={
+  "Connecting": "連線中",
+  "Loading this chat’s plans…": "載入此對話的計畫…",
+  "Live": "已連線",
+  "Offline": "離線",
+  "Waiting for the local connection.": "等待本機連線.",
+  "Updates paused. Check chat for current progress. Retrying…": "更新暫停, 請查看對話中的進度. 正在重新連線…",
+  "Waiting for a multi-step task in this chat.": "等待此對話中的多步驟任務.",
+  "Previous plans · ": "過往計畫 · ",
+  "Expected": "預期結果",
+  "Result": "實際結果",
+  "Recorded": "記錄時間",
+  "Evidence": "驗證紀錄",
+  "Command": "執行指令",
+  "Run history · ": "執行歷程 · ",
+  "No evidence recorded": "尚無驗證紀錄",
+  "Rerun": "重新執行",
+  "Copy command": "複製指令",
+  "Command copied.": "已複製指令.",
+  "Select and copy the command above.": "請選取並複製上方指令.",
+  "Queued for the next Codex sync.": "已排入佇列, 等待 Codex 下次同步.",
+  "Could not confirm the request. Check Codex before retrying.": "無法確認請求, 請先查看 Codex 再重試.",
+  " steps complete": " 步已完成",
+  " tests passed": " 項測試通過",
+  " steps verified": " 步已驗收",
+  "Planning": "規劃中",
+  "Plan updated": "計畫已更新",
+  "Rerun queued": "等待重新執行",
+  "In progress": "進行中",
+  "Needs attention": "需要處理",
+  "Up next": "下一步",
+  "Plan complete": "計畫已完成",
+  "Started": "開始",
+  "Updated": "更新",
+  "Next · ": "下一步 · ",
+  "Not verified · ": "尚未驗收 · ",
+  "pending": "未開始",
+  "running": "進行中",
+  "passed": "通過",
+  "failed": "失敗",
+  "blocked": "受阻",
+  "skipped": "略過"
+};
+const locale=document.querySelector('#locale');
+let chinese=/^zh/i.test(navigator.language),currentData;
+const tr=key=>chinese && Object.hasOwn(translations,key)?translations[key]:key;
+function language(){
+  document.documentElement.lang=chinese?'zh-Hant':'en';
+  locale.textContent=chinese?'EN':'繁中';
+  locale.title=chinese?'Switch to English':'切換為繁體中文';
+  locale.setAttribute('aria-label',locale.title);
+  const offline=live.className==='offline';
+  live.textContent=tr(offline?'Offline':live.className==='ready'?'Live':'Connecting');
+  if(offline)document.querySelector('#warning').textContent=tr('Updates paused. Check chat for current progress. Retrying…');
+  if(!currentData){
+    main.querySelector('.empty').textContent=tr(offline?'Waiting for the local connection.':'Loading this chat’s plans…');
+  }else{
+    last='';
+    render(currentData,offline);
+  }
+}
+locale.onclick=()=>{chinese=!chinese;language()};
+const choices=new Map(),requests=new Map();
+let last='',queue=[];
+const symbols={passed:'✓',failed:'×',skipped:'–',blocked:'!',pending:'',running:''};
+const expanded=s=>['running','failed','skipped','blocked'].includes(s);
+const fmt=x=>typeof x==='object'?JSON.stringify(x,null,2):String(x??'');
+function el(tag,cls='',content=''){
+  const n=document.createElement(tag);
+  n.className=cls;n.textContent=fmt(content);return n;
+}
+function icon(s){
+  const n=el('span','icon '+s,symbols[s]);n.title=tr(s);
+  n.setAttribute('role','img');n.setAttribute('aria-label',tr(s));return n;
+}
+function group(key,open,status,heading){
+  const node=el('details'),saved=choices.get(key);
+  node.open=saved&&saved.status===status?saved.open:open;
+  node.append(heading);heading.dataset.key=key;
+  heading.addEventListener('click',e=>{
+    e.preventDefault();node.open=!node.open;choices.set(key,{status,open:node.open});
+  });
+  return node;
+}
+const timestamp=at=>typeof at==='number'?new Date(at*1000).toLocaleString(document.documentElement.lang):at;
+function field(parent,label,value,tag='div'){
+  if(value==null||value==='')return;
+  parent.append(el('div','label',label),el(tag,'',value));
+}
+function testView(p,s,t){
+  const ids={plan:p.id,step:s.id,test:t.id},key=JSON.stringify(ids);
+  const heading=el('summary');heading.dataset.status=t.status;
+  heading.append(icon(t.status),el('span','kind',t.kind||'Test'),el('span','',t.title));
+  const node=group(key,false,t.status,heading),box=el('div','detail');
+  field(box,tr('Expected'),t.expected);
+  field(box,tr('Result'),tr(t.status));
+  if(t.at)field(box,tr('Recorded'),timestamp(t.at));
+  field(box,tr('Evidence'),t.evidence);
+  field(box,tr('Command'),t.command,'code');
+  if(t.history?.length){
+    const history=group(key+'history',false,'history',el('summary','', tr('Run history · ')+t.history.length));
+    for(const run of [...t.history].reverse()){
+      field(history,[tr(run.status),timestamp(run.at)].filter(Boolean).join(' · '),run.evidence||tr('No evidence recorded'));
+    }
+    box.append(history);
+  }
+  const tools=el('div','tools'),hint=el('div','hint');hint.setAttribute('role','status');
+  const rerun=el('button','',tr('Rerun'));rerun.type='button';rerun.dataset.key=key+'rerun';
+  const signature=JSON.stringify(t);
+  if(queue.some(r=>r.plan===p.id&&r.step===s.id&&r.test===t.id)||requests.get(key)===signature){rerun.disabled=true;hint.textContent=tr('Queued for the next Codex sync.')}
+  else requests.delete(key);
+  if(t.status==='running')rerun.disabled=true;
+  rerun.onclick=async()=>{
+    rerun.disabled=true;
+    try{
+      const response=await fetch('rerun',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ids),redirect:'error',signal:AbortSignal.timeout(7000)});
+      if(!response.ok)throw Error();
+      requests.set(key,signature);hint.textContent=tr('Queued for the next Codex sync.');
+    }catch{hint.textContent=tr('Could not confirm the request. Check Codex before retrying.');rerun.disabled=false}
+  };
+  tools.append(rerun);
+  if(t.command){
+    const copy=el('button','',tr('Copy command'));copy.type='button';copy.dataset.key=key+'copy';
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(t.command);hint.textContent=tr('Command copied.')}
+      catch{hint.textContent=tr('Select and copy the command above.')}
+    };
+    tools.append(copy);
+  }
+  box.append(tools,hint);node.append(box);return node;
+}
+const count=list=>list.filter(x=>x.status==='passed').length+'/'+list.length;
+function planView(p,active){
+  const section=el('section'),checks=p.steps.flatMap(s=>s.tests||[]);
+  const stats=el('div','stats'),bar=el('div','meter');
+  if(active)section.append(el('h1','',p.title));
+  stats.append(el('span','',count(p.steps)+tr(' steps complete')));
+  if(checks.length)stats.append(el('span','',count(checks)+tr(' tests passed')));
+  p.steps.forEach(s=>bar.append(el('i',s.status)));
+  section.append(stats,bar);
+  for(const s of p.steps){
+    const tests=s.tests||[],heading=tests.length?el('summary'):el('div','row');
+    heading.dataset.status=s.status;heading.append(icon(s.status),el('span','',s.title));
+    if(!tests.length){
+      section.append(heading);
+      if(['failed','blocked','skipped'].includes(s.status)){
+        section.append(el('div','hint',tr('Not verified · ')+(s.evidence||tr(s.status))));
+      }
+      continue;
+    }
+    heading.append(el('span','count',count(tests)));
+    const key=JSON.stringify([p.id,s.id]),node=group(key,expanded(s.status)||tests.some(t=>expanded(t.status)),JSON.stringify([active,s.status,tests.map(t=>t.status)]),heading);
+    const list=el('div','tests');
+    if(['failed','blocked','skipped'].includes(s.status))list.append(el('div','hint',tr('Not verified · ')+tr(s.status)));
+    for(const t of tests)list.append(testView(p,s,t));
+    node.append(list);section.append(node);
+  }
+  return section;
+}
+const activity=document.querySelector('#activity');
+function showActivity(planning,plan){
+  activity.replaceChildren();
+  if(!planning&&!plan)return;
+  const steps=plan?.steps||[];
+  const running=steps.find(s=>s.status==='running');
+  const stopped=steps.find(s=>['blocked','failed','skipped'].includes(s.status));
+  const next=steps.find(s=>s.status==='pending');
+  let tone='active',subject='',label='';
+  if(planning){label=tr('Planning');subject=planning.title}
+  else if(running){
+    label=plan.lastAction==='revise'?tr('Plan updated'):plan.lastAction==='rerun'?tr('Rerun queued'):tr('In progress');
+    subject=running.title;
+  }else if(stopped){tone='blocked';label=tr('Needs attention');subject=stopped.title}
+  else if(next){tone='waiting';label=tr('Up next');subject=next.title}
+  else{tone='passed';label=tr('Plan complete');subject=count(steps)+tr(' steps verified')}
+  activity.dataset.tone=tone;
+  const heading=el('strong','',label);
+  const at=planning?.at??plan?.updatedAt;
+  if(at){
+    const date=new Date(at*1000);
+    const time=el('time','',(planning?tr('Started'):tr('Updated'))+' '+date.toLocaleTimeString(document.documentElement.lang, {hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+    time.title=timestamp(at);time.dateTime=date.toISOString();heading.append(time);
+  }
+  activity.append(heading,el('div','subject',subject));
+  if(!planning&&next&&(running||stopped)){
+    const upcoming=el('div','next',tr('Next · ')+next.title);
+    upcoming.title=next.title;activity.append(upcoming);
+  }
+}
+function render(data,offline=false){
+  if(!Array.isArray(data.plans))throw Error('Invalid progress data');
+  currentData=data;
+  if(!offline&&live.className!=='ready'){live.textContent=tr('Live');live.className='ready';document.querySelector('#warning').textContent=''}
+  queue=data.requests||[];
+  const snapshot=JSON.stringify([data.planning,data.plans,queue]);
+  if(snapshot===last)return;
+  const activeKey=document.activeElement?.dataset.key;
+  const current=data.planning?null:data.plans[0],older=current?data.plans.slice(1):data.plans;
+  const content=document.createDocumentFragment();
+  if(!offline)showActivity(data.planning,current);
+  if(current)content.append(planView(current,true));
+  else if(!data.planning)content.append(el('div','empty',tr('Waiting for a multi-step task in this chat.')));
+  if(older.length)content.append(el('h2','',tr('Previous plans · ')+older.length));
+  for(const p of older){
+    const summary=el('summary');summary.append(el('span','',p.title),el('span','count',count(p.steps)));
+    const archive=group(JSON.stringify([p.id]),false,current?.id,summary);
+    archive.className='archive';archive.append(planView(p,false));content.append(archive);
+  }
+  main.replaceChildren(content);last=snapshot;
+  if(activeKey)[...main.querySelectorAll('[data-key]')].find(n=>n.dataset.key===activeKey)?.focus({preventScroll:true});
+}
+window.render=render;
+async function poll(){
+  try{
+    const response=await fetch('state',{headers:last?{'X-Progress-Rendered':'1'}:{},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+    if(!response.ok)throw Error();
+    render(await response.json());
+  }catch{
+    if(live.className==='offline')return;
+    live.className='offline';live.textContent=tr('Offline');activity.replaceChildren();
+    const hadData=!!last;last='';
+    document.querySelector('#warning').textContent=tr('Updates paused. Check chat for current progress. Retrying…');
+    if(!hadData)main.replaceChildren(el('div','empty',tr('Waiting for the local connection.')));
+  }finally{setTimeout(poll,1500)}
+}
+language();
+if(!window.taskProgressNative)poll();
+</script>
+</html>

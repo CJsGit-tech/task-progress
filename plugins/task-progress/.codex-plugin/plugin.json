@@ -1,0 +1,19 @@
+{
+  "name": "task-progress",
+  "version": "0.3.0",
+  "description": "Track steps and verified test outcomes on this Mac.",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Task Progress",
+    "shortDescription": "Plans and verified tests",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive"
+    ],
+    "logo": "./assets/icon.png",
+    "composerIcon": "./assets/icon.png",
+    "brandColor": "#087867"
+  }
+}

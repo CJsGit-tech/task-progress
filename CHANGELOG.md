@@ -1,0 +1,14 @@
+# Release notes
+
+## 0.3.0 Public Beta (source preview)
+
+- Install, check, update or remove the plugin from the extracted package. Standard mode makes no changes to global instructions. Enhanced mode is optional.
+- Read saved progress across specified chats without opening a tab. Unknown visibility remains unknown.
+- Follow the checklist in English or Traditional Chinese with light and dark appearances.
+- Review privacy guidance and credential masking before sharing test evidence.
+
+Keep a backup of your local database before upgrading. Review modified hooks again. Registered marketplaces must point to a stable directory. This package targets local macOS users. No cloud service, account creation or telemetry is included.
+
+## 0.2.3
+
+Introduced per-chat tab reuse across restarts, a delegated-task fallback and a standalone passive status utility.

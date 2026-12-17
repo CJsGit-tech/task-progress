@@ -1,0 +1,12 @@
+{
+  "name": "task-progress-development",
+  "private": true,
+  "version": "0.3.0",
+  "scripts": {
+    "test": "node panel-test.cjs"
+  },
+  "devDependencies": {
+    "@openai/codex": "0.174.0",
+    "playwright": "1.66.0"
+  }
+}

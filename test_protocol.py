@@ -157,3 +157,23 @@ class Protocol(unittest.TestCase):
             + [(11, -32002)],
         )
         self.assertEqual(replies[-1], dict(jsonrpc="2.0", id=12, result={}))
+
+    def test_sidebar_preflight(self):
+        def check(action, **payload):
+            return progress(1, action, payload=payload)
+        replies = self.exchange(
+            check("planning", title="Cleanup"),
+            check("panel", tabs=[], pending=True),
+            check("panel", tabs=[], nativePresent=True),
+            check("panel", tabs=[]),
+            check("planning", title="QA", background=True),
+            check("planning", title="QA", background=True, userRequestedBackground=True),
+            check("planning", title="Normal work"),
+        )
+        data = [json.loads(r["result"]["content"][0]["text"]) for r in replies]
+        self.assertEqual([r.get("tabAction") for r in data],
+                         ["inspect", "update", "update", "open", "confirm", "background", "inspect"])
+        for i, response in enumerate(data):
+            self.assertEqual(bool(response.get("openInCodex")), i == 3)
+        for response in data[4:6]:
+            self.assertNotIn("url", response)

@@ -16,6 +16,8 @@ If tracking doesn't start, name the plugin in your request.
 
 The panel can appear beside the chat or in Codex’s built-in browser. Codex reuses one tracker per chat, including after a server restart. Other previews stay open. If it cannot confirm visibility, look for a compact checklist and a local link in chat. Keep the link private. Anyone who can open it on this Mac can see that chat’s plans and request reruns.
 
+Before each ordinary task or substantial follow-up, Codex checks this chat’s sidebar. It reuses the tracker or requests one if missing. Closing it during a task keeps it closed for that task. A queued open is never retried. To skip the sidebar, ask “Run this task in the background.” That choice applies only to the requested work. Passive status checks never switch chats.
+
 ## Watch the next plan start
 
 On a multi-step request, look for **Planning** with the new task title before the checklist changes. The previous plan stays visible until Codex saves the new one. The notice expires after three minutes if work is interrupted. This reflects a planning event from the skill, not private model reasoning. When the host supports it, Codex can open the browser on the right using the returned target. If the tracker stays hidden, use **Open progress** in the chat. You can also ask “Open this chat’s Task Progress panel on the right now.”

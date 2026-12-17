@@ -1,5 +1,9 @@
 # Release notes
 
+## 0.3.1
+
+- Check the current chat’s sidebar before ordinary work and follow-ups. Reuse an existing tracker and check for pending opens. Reserve background mode for explicit requests.
+
 ## 0.3.0 Public Beta (source preview)
 
 - Install, check, update or remove the plugin from the extracted package. Standard mode makes no changes to global instructions. Enhanced mode is optional.

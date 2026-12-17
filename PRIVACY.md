@@ -1,6 +1,6 @@
 # Privacy notice
 
-Task Progress 0.3.0 Public Beta · local macOS edition
+Task Progress 0.3.1 Public Beta · local macOS edition
 
 ## What stays on this Mac
 

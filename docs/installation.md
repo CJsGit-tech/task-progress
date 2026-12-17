@@ -22,6 +22,13 @@ codex plugin add task-progress@task-progress-local
 
 The bare CLI route skips the separate status helper and optional rules. Run install.command from the same checkout to add the helper.
 
+## Verify the sidebar
+
+1. Review [hook.py](../plugins/task-progress/hook.py) under **Settings → Hooks → Task Progress → UserPromptSubmit** or use `/hooks` in the Codex CLI. The command `python3 -B "$PLUGIN_ROOT/hook.py"` runs outside the sandbox. Trust only the reviewed hook if you want automatic activation.
+2. Run `sh scripts/doctor.command`. Look for `Activation hook trusted`, the tools `progress`, `panel_state`, `panel_rerun` and `show_progress`, and a successful state read. An empty plan list belongs to the diagnostic session. Your existing chats keep their plans.
+3. Start a fresh local chat and try the [two example requests](../README.md#first-task) without naming Task Progress. Expect one tracker for both requests. A queued open can wait until the chat is visible. Avoid repeated open requests.
+4. For a separate task, explicitly ask to run in the background. Codex should track progress without opening or focusing a tab. The next ordinary task checks the sidebar again.
+
 ## Optional Enhanced setup
 
 For additional delegated-task guidance and background-only monitoring instructions, first preview the exact text, then run the second command only if you agree:
@@ -35,11 +42,24 @@ This modifies global AGENTS.md in the chosen Codex home. The original bytes are 
 
 ## Upgrades and troubleshooting
 
-Close active plugin sessions and back up task-progress/plans.sqlite and any SQLite sidecars first. Keep your previous checkout until verification succeeds. Extract the new release to a **different stable folder**. Run this inside the **new** folder:
+Close active plugin sessions first. Keep the same Codex home. To back up plans and SQLite sidecars on macOS, copy the data directory into a new private folder.
 
 ```sh
+backup=$(mktemp -d "$HOME/task-progress-backup.XXXXXXXX") &&
+  cp -R "${CODEX_HOME:-$HOME/.codex}/task-progress" "$backup/" &&
+  echo "$backup"
+```
+
+**Git checkout** — From the registered directory, fast-forward the checkout, review the changed files and run the updater.
+
+```sh
+git pull --ff-only
 sh scripts/update.command
 ```
+
+**Downloaded ZIP** — Extract the new version to a different permanent folder. Keep the previous folder until verification succeeds. From the new folder containing README.md, run `sh scripts/update.command`.
+
+**After either upgrade**, review the changed 0.3.1 hook. A status of `modified` or `untrusted` means approval is pending. [Verify the sidebar](#verify-the-sidebar) in a new chat. Existing sessions can keep an older connection.
 
 For an existing dedicated local marketplace, this switches the registered source to the new directory and reinstalls the plugin. Your plans stay in the same Codex home. No hooks are approved automatically. Review any changed command before trusting. Git-managed or shared marketplaces require separate management. Do not remove a shared marketplace to work around a conflict.
 
@@ -76,14 +96,29 @@ sh scripts/install.command
 
 在 Codex 的 **Settings → Hooks** 找到 **Task Progress → UserPromptSubmit**. 這段 Python 會在沙箱外執行, 請只在審閱並信任後核准. 顯示 untrusted 表示尚未核准. 保留未核准狀態時, 可直接點名外掛試用.
 
-開啟新的本機 Chat, 在有測試的練習專案輸入下面這句話.
+也可以在 Codex CLI 輸入 `/hooks`, 核對指令為 `python3 -B "$PLUGIN_ROOT/hook.py"`. 審核後執行 `sh scripts/doctor.command`, 確認看到 `Activation hook trusted` 和四個工具. 診斷用的空計畫清單屬於新建的暫時工作階段, 原有進度仍保留在各自的 Chat.
 
-> 請用 Task Progress 找出失敗的測試, 修正問題後重跑, 把測試證據放在對應步驟下.
+在練習專案開啟新的本機 Chat, 不必點名外掛. 先輸入第一個任務.
 
-預期會看到規劃提示、步驟和測試結果. 點開失敗的檢查可以查看實際輸出. 視窗若尚未顯示, 可在同一個 Chat 說「打開這個對話的 Task Progress 面板」. [實際畫面](../README.md#screenshots)
+> 寫一個 Python 函式計算單價乘數量的小計, 負數要拒絕. 加上正常、零和負數的單元測試並執行.
 
-### 4. 更新或移除
+預期 Codex 在查看專案前先檢查側欄, 找不到進度分頁時會要求在右側開啟一次. 看到步驟和測試結果後, 接著輸入下面的需求.
 
-更新前先關閉使用中的外掛工作階段並備份資料. Git 使用者在原目錄執行 `git pull --ff-only` 再執行 `sh scripts/update.command`. ZIP 使用者請從新版解壓目錄執行更新. 移除用 `sh scripts/uninstall.command`, 預設保留進度資料. 詳見 [資料保存方式](../PRIVACY.md).
+> 加上多筆訂單加總功能, 再測試空清單.
 
-目前為公開測試版, 已登入桌面版的自動啟動、重開對話與斷線復原驗收尚未全部完成. 如果目前已有其他來源的 Task Progress, 請先確認原安裝路徑, 不要重複安裝.
+確認同一個分頁更新, 沒有新增第二個追蹤分頁. 若顯示排隊中, 回到該 Chat 等候即可. 若仍未顯示, 可說「打開這個對話的 Task Progress 面板」. [實際畫面](../README.md#screenshots)
+
+若當次不想開側欄, 可明確說「這個任務請在背景執行」. 下次一般任務會重新檢查. 單純查詢其他 Chat 的進度時不會切換對話.
+
+### 4. 從舊版更新到 0.3.1
+
+先結束使用中的外掛工作階段, 依[備份步驟](#upgrades-and-troubleshooting)保存資料. 如果已安裝 Task Progress, 請使用原本的 Codex home, 避免新增第二個安裝來源.
+
+- **Git** 使用者在原本的目錄執行 `git pull --ff-only`, 檢閱變更後執行 `sh scripts/update.command`.
+- **ZIP** 使用者將新版解壓到另一個固定目錄, 在新目錄執行 `sh scripts/update.command`. 確認升級成功後再清理舊目錄.
+
+0.3.1 更新了 Hook. 若顯示 `modified` 或 `untrusted`, 請重新審閱並只核准你信任的 Hook. 重跑 `sh scripts/doctor.command`, 開新 Chat 依第 3 步驗證. 舊 Chat 可能仍使用先前的連線.
+
+### 5. 移除
+
+在目前註冊的目錄執行 `sh scripts/uninstall.command`, 預設保留進度資料. 詳見[資料保存方式](../PRIVACY.md).

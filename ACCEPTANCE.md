@@ -1,4 +1,4 @@
-# 0.3.0 Public Beta qualification
+# 0.3.1 Public Beta qualification
 
 Run from an isolated checkout on macOS. Record the ZIP SHA-256, host versions, test IDs, sanitized results and cleanup. A skipped case is open. A model check needs a signed-in disposable profile and an explicitly reviewed hook. Never switch the user's active chat to check status. Keep public distribution disabled until independent approval.
 

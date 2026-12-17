@@ -2,11 +2,19 @@
 
 # Task Progress
 
-**0.3.0 Public Beta · macOS · MIT** · [繁體中文安裝教學](docs/installation.md#繁體中文快速安裝)
+**0.3.1 Public Beta · macOS · MIT** · [繁體中文安裝教學](docs/installation.md#繁體中文快速安裝)
 
 See what Codex is doing, which tests failed, and what still needs verification. Task Progress keeps a separate checklist for each task in a chat. A failed required check keeps its step open.
 
 [Watch the 34-second demo](assets/demo/task-progress.webm) · [Usage](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](PRIVACY.md)
+
+## What changed in 0.3.1
+
+Before an ordinary multi-step task or a follow-up, Codex checks the current chat’s sidebar. It reuses the existing tracker or requests one on the right if none is open or queued. Other previews stay open. Closing the tracker keeps it closed for the rest of that task.
+
+To skip the sidebar for one task, say **“Run this task in the background.”** The next ordinary task checks again. Passive status checks never switch chats.
+
+Already using 0.3.0? [Update your installation](docs/installation.md#upgrades-and-troubleshooting) and review the changed hook.
 
 ## Screenshots
 
@@ -39,15 +47,17 @@ Prefer a download? Use **Code → Download ZIP**, extract it to a permanent fold
 
 ## First task
 
-In a disposable project with tests, try this prompt.
+In a new local chat, try this in a disposable Python project without mentioning the plugin.
 
-> Use Task Progress to reproduce a failing test, fix the bug, then rerun the affected tests. Keep unrelated changes intact.
+> Write a subtotal function for price and quantity. Reject negative inputs. Add unit tests for normal, zero and negative values, then run them.
 
-Look for a planning notice, the step checklist, then named test output. Try “Also check the empty input case” to update the same plan. If the panel is queued, return to that chat and ask “Open this chat’s Task Progress panel.” To check the installation again without opening a panel, run `sh scripts/doctor.command` from the checkout.
+Look for **Planning** before Codex inspects the project, followed by a checklist and test results. Then ask **“Add a total for multiple items and test an empty list.”** The same tracker tab should update.
+
+If the open request is queued, return to that chat and let it finish. If the panel stays hidden, ask “Open this chat’s Task Progress panel.” See [installation checks](docs/installation.md#verify-the-sidebar) for diagnostics.
 
 ## Beta status
 
-The real panel has been tested in headless Chrome. End-to-end verification of automatic activation, chat restoration and outage recovery in a signed-in Codex Desktop environment is pending. Use an explicit Task Progress request for predictable activation. See [acceptance criteria](ACCEPTANCE.md). This repository distributes source code only. There is no official directory listing.
+In one fresh Codex Desktop chat, the initial task requested one tracker and two follow-ups used the same tab ID. The chat stayed in the background, so we could verify tab creation and reuse but could not confirm foreground visibility. Chat restoration and outage recovery still need full Desktop verification. See [acceptance criteria](ACCEPTANCE.md). This repository distributes source code only. There is no official directory listing.
 
 ## What stays on your Mac
 
@@ -55,12 +65,14 @@ Each chat has its own plans. The plugin stores steps and evidence in SQLite. Com
 
 ## Update or uninstall
 
-From the same checkout, back up the local database, close active plugin sessions and run:
+For a Git checkout, close active plugin sessions, [back up your plans](docs/installation.md#upgrades-and-troubleshooting) and run these commands in the registered folder.
 
 ```sh
 git pull --ff-only
 sh scripts/update.command
 ```
+
+Review the updated **UserPromptSubmit** hook in Codex, then start a fresh local chat. ZIP users should follow the [ZIP upgrade instructions](docs/installation.md#upgrades-and-troubleshooting).
 
 To uninstall, run `sh scripts/uninstall.command`. By default your plans remain on disk. For manual installs and optional data removal, see [removal](docs/installation.md#removal).
 

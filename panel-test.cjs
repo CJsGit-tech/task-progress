@@ -119,7 +119,10 @@ async function record(url,steps){
  assert.equal(saved.openInCodex,null);
  assert.equal(saved.tabAction,'update');
  const again=await call('planning',{title:'Same chat'});
- assert.equal(again.tabAction,'update');
+ assert.equal(again.tabAction,'inspect');
+ const reused=await call('panel',{tabs:[{providerTabId:'tracker',url:page.url()}]});
+ assert.equal(reused.tabAction,'reuse');
+ assert.equal(reused.openInCodex.target.tabId,'tracker');
  assert.equal(again.openInCodex,null);
  await call('cancel_planning');
  assert.equal(saved.recentRender,true);
@@ -209,6 +212,16 @@ async function record(url,steps){
  assert.equal(dismissed.openInCodex,null);
  assert.equal((await call('panel',{tabs:[],reopen:true})).tabAction,'open');
  assert.deepEqual(context.pages(),[preview]);
+ const fresh=await call('planning',{title:'New ordinary task'});
+ assert.equal(fresh.tabAction,'inspect');
+ assert.equal(fresh.openInCodex,null);
+ const missing=await call('panel',{tabs:[]});
+ assert.equal(missing.tabAction,'open');
+ assert.equal((await call('panel',{tabs:[],pending:true})).tabAction,'update');
+ const replacement=await context.newPage();
+ await replacement.goto(missing.openInCodex.target.url);
+ await replacement.getByText('New ordinary task',{exact:true}).first().waitFor();
+ assert.deepEqual(context.pages(),[preview,replacement]);
  console.log('PASS browser live update, real unittest fail/pass, queue, restart, offline state, dedupe, smart expansion, isolation');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  if(browser)await browser.close();

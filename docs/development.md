@@ -26,7 +26,7 @@ export PATH="$PWD/node_modules/.bin:$PATH"
 python3 -B -m unittest -v
 npm test
 python3 -B release_check.py
-(cd dist && shasum -a 256 -c task-progress-0.3.0.zip.sha256)
+(cd dist && shasum -a 256 -c task-progress-0.3.1.zip.sha256)
 ```
 
 The browser regression launches headless Chrome, observes actual failing and passing unittest output, queues a rerun, stops the server and checks recovery. The native bridge test uses a simulated parent. The transport test checks two isolated chats and rejects an unknown key. The Desktop visibility check still requires a foreground window with the correct tab selected.

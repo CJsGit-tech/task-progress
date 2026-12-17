@@ -24,6 +24,8 @@ DATA = (
 ) / "task-progress"
 BOUND = os.environ.get("CODEX_THREAD_ID")
 views = {}
+# The next inventory may reopen a closed tracker once per new planning request.
+preflight = set()
 # Each process can serve multiple chats. An unbound iframe must prove which
 # view it belongs to on every read and rerun, including after a tab switch.
 native_keys = {}
@@ -57,7 +59,7 @@ def panel_target(chat, url, tabs):
     """Match only this chat's loopback tracker. Prefer a live URL over a stale one."""
     target = {"type": "browser", "url": url}
     if tabs is None:
-        return target, "inspect"
+        return None, "inspect"
     if not isinstance(tabs, list):
         raise ValueError("Expected a list of tracker tabs")
     pattern = r"http://127[.]0[.]0[.]1:[0-9]{1,5}" + tab_path(chat) + r"[a-zA-Z0-9_-]{43}/"
@@ -165,7 +167,7 @@ def open_view(chat):
 
 TOOL = dict(
     name="progress",
-    description="""Task Progress for multi-step work. Scope to current Codex chat. First call planning {title} before drafting steps. This returns state and a right-panel target. On Desktop inspect current chat tabs FIRST. Reuse the matching tracker, even after restart. Pass panel payload {tabs:[{providerTabId,url}]} for tracker candidates only. Never open twice or retry queued requests. Use panel to reopen. For background work pass background:true in the payload to avoid starting a view. cancel_planning clears abandoned drafts.
+    description="""Task Progress for multi-step work. Scope to current Codex chat. First call planning {title} before drafting steps. Before project work always resolve panel with a fresh inventory, including after a previous render. On Desktop inspect current chat tabs FIRST. Reuse the matching tracker, even after restart. Pass panel payload {tabs:[{providerTabId,url}]} for tracker candidates only. Never open twice or retry queued requests. Use panel to reopen. Include pending:true for a queued open or nativePresent:true for an existing native tracker. Only for an explicit background request on this task pass both background:true and userRequestedBackground:true. Never inherit this from prior tasks. cancel_planning clears abandoned drafts.
 create {id,title,steps:[{id,title,tests?:[{id,title,kind:unit|e2e,expected,command,safe?:boolean}]}]} 3-7 steps.
 step {plan,step,status,evidence?} pass requires proof. result {plan,step,test,run,revision,status,evidence} use actual named output.
 Statuses running,passed,failed,blocked,skipped. revise {plan,step,title?,tests?,invalidate?:[test IDs]}.
@@ -204,7 +206,7 @@ def rpc(method, params):
         return dict(
             protocolVersion=params.get("protocolVersion", "2025-06-18"),
             capabilities={"resources": {}, "tools": {}},
-            serverInfo=dict(name="task-progress", version="0.3.0"),
+            serverInfo=dict(name="task-progress", version="0.3.1"),
         )
     if method == "ping":
         return {}
@@ -217,7 +219,21 @@ def rpc(method, params):
         out = dispatch(
             chat, "state" if action == "panel" else action, args.get("payload", {})
         )
-        background = args.get("payload", {}).get("background") is True
+        payload = args.get("payload", {})
+        background = payload.get("background") is True
+        if action in ("planning", "cancel_planning", "create", "revise"):
+            preflight.discard(chat)
+        if action == "planning":
+            if not background:
+                preflight.add(chat)
+            elif payload.get("userRequestedBackground") is True:
+                out.update(tabAction="background", next="Track without opening or focusing tabs.")
+            else:
+                out.update(tabAction="confirm", next=(
+                    "Check the current task request before work. Repeat planning without background "
+                    "by default. Only for explicit background execution repeat with both "
+                    "background:true and userRequestedBackground:true. Do not ask the user."
+                ))
         if not background and action in ("planning", "panel", "create", "revise"):
             if action == "panel":
                 out = {}
@@ -228,15 +244,19 @@ def rpc(method, params):
                 recent = last is not None and time.monotonic() - last < 8
                 tabs = args.get("payload", {}).get("tabs") if action == "panel" else None
                 target, mode = panel_target(chat, url, tabs)
-                # Once a tracker has rendered, absence may mean the user closed it.
-                # Only an explicit reopen should override this within the live server.
-                explicit = args.get("payload", {}).get("reopen") is True
-                if action in ("create", "revise") or (
-                    last is not None and mode in ("inspect", "open") and not explicit
-                ):
+                if action == "panel" and tabs is not None:
+                    fresh = chat in preflight
+                    suppressed = (payload.get("pending") is True or
+                                  (payload.get("nativePresent") is True and mode == "open"))
+                    if suppressed or (mode == "open" and last is not None and not fresh
+                                      and payload.get("reopen") is not True):
+                        mode, target = "update", None
+                    if not suppressed:
+                        preflight.discard(chat)
+                elif action in ("create", "revise"):
                     mode, target = "update", None
                 notice = {
-                    "inspect": "List current iab tabs BEFORE open_in_codex. Match tabPath across port changes. Resolve via panel with tracker tabs.",
+                    "inspect": "Before project work list current chat iab and mcpapps tabs. Call panel with tracker tabs (tabs:[] if missing), pending and nativePresent before open_in_codex. Never assume a past render is visible.",
                     "reuse": "Reuse the existing tab without reloading. Focus only by providerTabId if needed.",
                     "reconnect": "Navigate the matching tab in place to url. Never open a second tab.",
                     "open": "No matching tracker. Request one tab only if none is pending and the user has not dismissed it.",

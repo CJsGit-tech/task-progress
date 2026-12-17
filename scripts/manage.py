@@ -149,6 +149,9 @@ def run():
         subprocess.run([sys.executable, "-I", "-B", str(ROOT / "probe.py"), "--background"],
                        check=True, timeout=90)
         return
+    if args.action == "install":
+        # Codex requires an explicitly configured home to exist before discovery.
+        HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     old = marketplace()
     if old:
         verify_market(old)

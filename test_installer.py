@@ -39,6 +39,17 @@ class Installer(unittest.TestCase):
                       ROOT / "scripts/manage.py", "install", fail=True))
         self.assertFalse(self.data.exists())
 
+    def test_fresh_custom_home(self):
+        home = self.root / "brand new home"
+        self.env["CODEX_HOME"] = str(home)
+        self.script("install", "--preview")
+        self.assertFalse(home.exists())
+        self.script("install")
+        self.assertTrue((home / "task-progress/status.py").is_file())
+        self.assertEqual(home.stat().st_mode & 0o077, 0)
+        self.assertFalse((home / "AGENTS.md").exists())
+        self.script("uninstall")
+
     def test_standard_enhanced_and_uninstall(self):
         self.assertIn("Task Progress enhanced", self.script("install", "--preview"))
         self.assertFalse(self.data.exists())

@@ -26,7 +26,7 @@ The bare CLI route skips the separate status helper and optional rules. Run inst
 
 1. Review [hook.py](../plugins/task-progress/hook.py) under **Settings → Hooks → Task Progress → UserPromptSubmit** or use `/hooks` in the Codex CLI. The command `python3 -B "$PLUGIN_ROOT/hook.py"` runs outside the sandbox. Trust only the reviewed hook if you want automatic activation.
 2. Run `sh scripts/doctor.command`. Look for `Activation hook trusted`, the tools `progress`, `panel_state`, `panel_rerun` and `show_progress`, and a successful state read. An empty plan list belongs to the diagnostic session. Your existing chats keep their plans.
-3. Start a fresh local chat and try the [two example requests](../README.md#first-task) without naming Task Progress. Expect one tracker for both requests. A queued open can wait until the chat is visible. Avoid repeated open requests.
+3. Start a fresh local chat and try the [two example requests](../README.md#first-task) without naming Task Progress. Wait for the first checklist to appear on the right. After the follow-up, verify that the new steps appear in the original tab and that the number of Task Progress tabs stays at one. A queued open can wait until the chat is visible. Avoid repeated open requests.
 4. For a separate task, explicitly ask to run in the background. Codex should track progress without opening or focusing a tab. The next ordinary task checks the sidebar again.
 
 ## Optional Enhanced setup
@@ -59,7 +59,9 @@ sh scripts/update.command
 
 **Downloaded ZIP** — Extract the new version to a different permanent folder. Keep the previous folder until verification succeeds. From the new folder containing README.md, run `sh scripts/update.command`.
 
-**After either upgrade**, check the hook status. The hook script is unchanged from 0.3.1. A status of `modified` or `untrusted` means approval is pending. [Verify the sidebar](#verify-the-sidebar) in a new chat. Existing sessions can keep an older connection.
+**After either upgrade**, run `sh scripts/doctor.command` and check the hook status. The hook script is unchanged from 0.3.1. A status of `modified` or `untrusted` means approval is pending. [Verify the sidebar](#verify-the-sidebar) in a new chat. Existing sessions can keep an older connection.
+
+To check that the upgrade preserved your data, revisit a recent chat with a known completed check. Expand it and compare its evidence with the original result. A blank diagnostic session cannot confirm migration. If the history is missing, keep your backup and check that the CLI and Desktop use the same Codex home before reinstalling.
 
 For an existing dedicated local marketplace, this switches the registered source to the new directory and reinstalls the plugin. Your plans stay in the same Codex home. No hooks are approved automatically. Review any changed command before trusting. Git-managed or shared marketplaces require separate management. Do not remove a shared marketplace to work around a conflict.
 
@@ -118,6 +120,8 @@ sh scripts/install.command
 - **ZIP** 使用者將新版解壓到另一個固定目錄, 在新目錄執行 `sh scripts/update.command`. 確認升級成功後再清理舊目錄.
 
 0.4.0 沿用 0.3.1 的 Hook, 舊測試紀錄可直接讀取. 若顯示 `modified` 或 `untrusted`, 請重新審閱並只核准你信任的 Hook. 重跑 `sh scripts/doctor.command`, 開新 Chat 依第 3 步驗證. 舊 Chat 可能仍使用先前的連線.
+
+回到近期有完成檢查的 Chat, 展開該項目並核對原有的結果與證據. 診斷工具的空清單無法驗證資料是否保留. 如果看不到歷史紀錄, 先保留備份, 核對 CLI 和 Desktop 是否使用同一個 Codex home.
 
 ### 5. 確認新版 Checks
 

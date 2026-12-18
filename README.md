@@ -8,6 +8,8 @@ See what Codex is doing, which checks failed, and what still needs verification.
 
 [Watch the 35-second demo](assets/demo/task-progress.webm) · [Usage](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](PRIVACY.md)
 
+[0.4.0 verification results](ACCEPTANCE.md#checks-verification-results) · [Upgrade from 0.3.x](docs/installation.md#upgrades-and-troubleshooting) · [Latest CI runs](https://github.com/CJsGit-tech/task-progress/actions/workflows/checks.yml)
+
 ## Checks in 0.4.0
 
 Codex chooses checks for each step. A setup step can have none. A checkout change might need a unit test for a calculation, a visual check for a clipped button and an E2E test for the purchase. A research task can cite the original report and independently recalculate a number.
@@ -24,7 +26,7 @@ Before an ordinary multi-step task or a follow-up, Codex checks the current chat
 
 To skip the sidebar for one task, say **“Run this task in the background.”** The next ordinary task checks again. Passive status checks never switch chats.
 
-Already using 0.3.x? [Update your installation](docs/installation.md#upgrades-and-troubleshooting) and check hook status.
+If you see **queued**, wait for the tracker to appear before requesting it again. [Verify the sidebar](docs/installation.md#verify-the-sidebar) with two requests in the same chat.
 
 ## Screenshots
 

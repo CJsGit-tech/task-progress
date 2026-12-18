@@ -5,7 +5,8 @@
 - Choose from eleven check types per step. Keep existing Unit and E2E histories.
 - Require named output, an observation with a reference, or personal confirmation depending on the mode.
 - Show checks, evidence, history and the appropriate action in English and Traditional Chinese.
-- Keep the 0.3.1 hook unchanged. Use a fresh chat after updating.
+- The hook script is unchanged from 0.3.1. Codex may still flag it as modified after the installation path changes. [Review hook status and try a fresh chat](docs/installation.md#verify-the-sidebar).
+- [Checks verification](ACCEPTANCE.md#checks-verification-results) covers all 24 CK scenarios, including sidebar reuse and an upgrade from 0.3.1.
 
 ## 0.3.1
 

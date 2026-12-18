@@ -33,6 +33,18 @@ Run from an isolated checkout on macOS. Record the ZIP SHA-256, host versions, t
 
 Use [development commands](docs/development.md). Supply TASK_PROGRESS_023 pointing to an extracted 0.2.3 source tree for the genuine upgrade test. Otherwise the version-only fixture tests the migration mechanism, not historical compatibility. The [security notes](SECURITY.md) describe the local trust boundary. Desktop observation and real model choices are separate from protocol and headless checks. No build or CI job authorizes publication.
 
+## Checks verification results
+
+All 24 CK scenarios passed for [0.4.0 at 74e3f87](https://github.com/CJsGit-tech/task-progress/commit/74e3f8771f04d8762e2909a76d2e8da37027963e). [CI on macOS and Ubuntu](https://github.com/CJsGit-tech/task-progress/actions/runs/50227198989) ran the automated suite. Desktop and model observations were collected separately. These results cover the CK scenarios only.
+
+| Scenarios | Observed results |
+| --- | --- |
+| CK-01–10 | The engine accepted all 11 kinds and legacy data. Two rounds of six model prompts produced checks appropriate to each task, including setup without checks. |
+| CK-11–15 | Missing evidence, failures, skipped checks and stale results blocked completion. Manual confirmation used a test double and a temporary database. |
+| CK-16–22 | Browser tests covered both languages and themes. Recovery, selective invalidation and isolation across three chats passed. |
+| CK-23 | The first background attempt was inconclusive. In the active Desktop chat with an isolated plugin instance, the visible tracker count went from zero to one and stayed at one. The second plan appeared under the same tab ID. |
+| CK-24 | An isolated upgrade from the 0.3.1 ZIP verified backup, a single installed version, removal and restore. |
+
 ## 0.4.0 Checks qualification
 
 Record actual observations separately from the criteria below. Run the offline suite with

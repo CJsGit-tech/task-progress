@@ -9,19 +9,26 @@ RESOURCE = {
     "name": "Task Progress",
     "mimeType": "text/html;profile=mcp-app",
 }
-FIELDS = ("plan", "step", "test")
+FIELDS = ("plan", "step", "check")
+LEGACY_FIELDS = ("plan", "step", "test")
 
 
 def descriptor(name, description, fields=()):
+    properties = {key: {"type": "string", "minLength": 1} for key in (*fields, "view")}
+    schema = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+        "required": list(fields),
+    }
+    if fields:
+        properties["test"] = dict(properties["check"], description="Legacy alias for check")
+        schema["required"] = ["plan", "step"]
+        schema["oneOf"] = [{"required": ["check"]}, {"required": ["test"]}]
     return {
         "name": name,
         "description": description,
-        "inputSchema": {
-            "type": "object",
-            "properties": {key: {"type": "string", "minLength": 1} for key in (*fields, "view")},
-            "required": list(fields),
-            "additionalProperties": False,
-        },
+        "inputSchema": schema,
         "annotations": {
             "readOnlyHint": not fields,
             "destructiveHint": False,
@@ -37,7 +44,7 @@ tools = [
     ),
     descriptor("panel_state", "Read the current chat checklist for the progress view."),
     descriptor(
-        "panel_rerun", "Queue one existing test for Codex to review and rerun.", FIELDS
+        "panel_rerun", "Queue an automated rerun or an evidence recheck. Human checks require user confirmation.", FIELDS
     ),
 ]
 tools[0].update(
@@ -94,7 +101,7 @@ BRIDGE = """
   });
   async function connect() {
     const result=await request('ui/initialize',{
-      appInfo:{name:'Task Progress',version:'0.3.1'},
+      appInfo:{name:'Task Progress',version:'0.4.0'},
       protocolVersion:'2026-01-26',appCapabilities:{availableDisplayModes:['fullscreen','inline']}
     });
     post({method:'ui/notifications/initialized',params:{}});
@@ -149,7 +156,9 @@ def handle(method, params, dispatch, scoped=None):
     key = args.pop("view", None)
     if "view" in params.get("arguments", {}) and (not isinstance(key, str) or not key or not scoped):
         return error("Invalid progress view.")
-    fields = FIELDS if name == "panel_rerun" else ()
+    fields = ()
+    if name == "panel_rerun":
+        fields = LEGACY_FIELDS if "test" in args else FIELDS
     if (
         not isinstance(args, dict)
         or set(args) != set(fields)

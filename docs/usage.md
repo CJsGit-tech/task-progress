@@ -8,7 +8,7 @@ After installation, open a fresh local Codex chat in a project you can edit. Her
 
 > Fix pickup so it rejects the wrong meal. Reproduce the bug, make the smallest change, and run the tests for both matching and mismatched orders.
 
-Codex should create a plan before inspecting the project. Look for 3–7 steps with focused unit or end-to-end (E2E) checks under the steps that need them. A quick question like “What does E2E mean?” should leave the checklist alone.
+Codex should create a plan before inspecting the project. Look for 3–7 steps with focused checks under the steps that need them. A quick question like “What does E2E mean?” should leave the checklist alone.
 
 If tracking doesn't start, name the plugin in your request.
 
@@ -26,25 +26,51 @@ The panel follows the system color scheme. Select **繁中** or **EN** to change
 
 ## Read the checklist
 
-The header tracks **steps complete** and **tests passed** separately. Even if both pickup tests pass, the step remains open until Codex verifies the outcome and records it.
+The header tracks **steps complete** and **checks passed** separately. Even if both pickup tests pass, the step remains open until Codex verifies the outcome and records it.
 
 | Panel item | What to look for |
 | --- | --- |
 | **Live** | The panel has received the latest available snapshot. Codex may be idle. |
-| **Pending** | Expand a step with tests to preview the planned checks. |
+| **Pending** | Expand a step with checks to preview the planned checks. |
 | **Running** | Active steps expand so you can follow individual checks. |
 | **Failed**, **blocked** or **skipped** | The step stays open. **尚未驗收** means the outcome still needs verification. |
 | **Passed** | Expand a completed step to inspect its results. |
 | **Previous plans** | Expand an older task from this conversation without changing its status. |
 
-Select a test to compare **Expected** with **Result** and **Evidence**. **Run history** shows prior attempts, including a failure that was later fixed. A passing result needs output identifying the current check, such as a verbose test runner line ending in `ok`. Exit code zero alone is insufficient. The plugin checks the text Codex supplies. Keep the original CI report for independent review.
+Select a check to compare **Expected** with **Result** and **Evidence**. **Check history** shows prior attempts, including failures that were later fixed. All checks must pass before the step can pass. Steps with no checks still need an observed outcome.
 
-## Request a rerun
+## How Codex chooses checks
 
-- **Rerun** queues the selected test for Codex. If Codex has finished its turn, send “Process the queued rerun and show the result.” Normal project permissions apply.
-- **Copy command** puts the command on your clipboard. Review the command and working directory before running it. For a manual run, ask Codex to check the resulting report and update the plan.
+Each step can have different checks. For a checkout fix, Codex might cover a discount calculation with a unit test, inspect the layout on a phone and exercise a complete purchase. A report about pricing might need a source citation and an independent recalculation. A setup step can stay empty. You can request a specific check or ask Codex why it chose one.
 
-After a fix, Codex should rerun affected checks. If a test touches a real account or external service, review the proposed action before approving it.
+| Kind | What it covers |
+| --- | --- |
+| Unit | One function or boundary condition |
+| Integration | Interactions between components or services |
+| E2E | A complete user journey |
+| Regression | A previously fixed issue or behavior that should stay intact |
+| Visual | The rendered screen at relevant sizes or themes |
+| Performance | A measurement against a threshold |
+| Security | Authorized checks of access controls or sensitive data handling |
+| Review | A document, design or code change against stated criteria |
+| Validation | A calculation, record or requirement checked for correctness |
+| Research | Whether sources support a claim |
+| Manual | A decision or observation reserved for a person |
+
+## Verify and repeat a check
+
+- **Automated** checks need output naming the check, such as a verbose test runner line ending in `ok`. Exit code zero alone is insufficient. **Rerun** queues work for Codex. Review the working directory and command before using **Copy command**. Only safe, repeatable, isolated checks should run again automatically.
+- **Evidence** checks include the observed outcome and a **Reference**, such as a screenshot path or a report URL and section. **Recheck** requests a fresh observation. The plugin checks the supplied fields but cannot authenticate the source or independently judge the observation. Keep original reports and avoid private URLs or tokens.
+- **Manual** checks wait for your confirmation. Review the current revision and the expected result. From a trusted copy of the repository, run `python3 -I -B scripts/confirm.py --help` in your own Terminal. Supply the matching chat, plan, step, check and revision as instructed. Confirm only after verifying the outcome yourself. Never ask Codex to approve on your behalf.
+
+For a Manual check, use the IDs shown in its details. Replace each placeholder with the actual value. The first command lists matching chats without changing data. Choose the correct chat, verify the displayed expectation and enter your observation before typing `CONFIRM`. Run these commands yourself in Terminal. Piped input and Codex sessions are rejected. This is a local interaction safeguard, not authentication against a process with full access to your files.
+
+```sh
+python3 -I -B scripts/confirm.py --find PLAN STEP CHECK REVISION
+python3 -I -B scripts/confirm.py CHAT PLAN STEP CHECK REVISION
+```
+
+Unit, integration, E2E and regression checks use automated mode. Manual checks use human confirmation. Other kinds can use evidence or an automated test. If Codex has finished its turn, send “Process the queued checks and show the results.” A queue entry never grants extra permissions. Old plans still show earlier unit and E2E results.
 
 ## Continue or change direction
 
@@ -70,6 +96,6 @@ For a read-only snapshot of saved progress run `python3 -I -B status.py`
 from the checkout. It defaults to CODEX_THREAD_ID. Pass known assigned
 chat IDs as separate arguments to compare them in one read transaction.
 The installed local copy is `~/.codex/task-progress/status.py`.
-It omits test evidence, commands, panel URLs and unrelated chat history.
+It omits check evidence, commands, panel URLs and unrelated chat history.
 A saved running step may be stale. Connection and visibility are unknown.
 Do not navigate to a chat, send it a message, or open a panel for a check.

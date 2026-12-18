@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.4.0
+
+- Choose from eleven check types per step. Keep existing Unit and E2E histories.
+- Require named output, an observation with a reference, or personal confirmation depending on the mode.
+- Show checks, evidence, history and the appropriate action in English and Traditional Chinese.
+- Keep the 0.3.1 hook unchanged. Use a fresh chat after updating.
+
 ## 0.3.1
 
 - Check the current chat’s sidebar before ordinary work and follow-ups. Reuse an existing tracker and check for pending opens. Reserve background mode for explicit requests.

@@ -31,7 +31,7 @@ jobs:
         with:
           name: task-progress-marketplace-${{ matrix.os }}
           path: |
-            dist/task-progress-0.3.1.zip
+            dist/task-progress-0.4.0.zip
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

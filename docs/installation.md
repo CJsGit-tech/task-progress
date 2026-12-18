@@ -59,7 +59,7 @@ sh scripts/update.command
 
 **Downloaded ZIP** — Extract the new version to a different permanent folder. Keep the previous folder until verification succeeds. From the new folder containing README.md, run `sh scripts/update.command`.
 
-**After either upgrade**, review the changed 0.3.1 hook. A status of `modified` or `untrusted` means approval is pending. [Verify the sidebar](#verify-the-sidebar) in a new chat. Existing sessions can keep an older connection.
+**After either upgrade**, check the hook status. The hook script is unchanged from 0.3.1. A status of `modified` or `untrusted` means approval is pending. [Verify the sidebar](#verify-the-sidebar) in a new chat. Existing sessions can keep an older connection.
 
 For an existing dedicated local marketplace, this switches the registered source to the new directory and reinstalls the plugin. Your plans stay in the same Codex home. No hooks are approved automatically. Review any changed command before trusting. Git-managed or shared marketplaces require separate management. Do not remove a shared marketplace to work around a conflict.
 
@@ -110,15 +110,19 @@ sh scripts/install.command
 
 若當次不想開側欄, 可明確說「這個任務請在背景執行」. 下次一般任務會重新檢查. 單純查詢其他 Chat 的進度時不會切換對話.
 
-### 4. 從舊版更新到 0.3.1
+### 4. 從舊版更新到 0.4.0
 
 先結束使用中的外掛工作階段, 依[備份步驟](#upgrades-and-troubleshooting)保存資料. 如果已安裝 Task Progress, 請使用原本的 Codex home, 避免新增第二個安裝來源.
 
 - **Git** 使用者在原本的目錄執行 `git pull --ff-only`, 檢閱變更後執行 `sh scripts/update.command`.
 - **ZIP** 使用者將新版解壓到另一個固定目錄, 在新目錄執行 `sh scripts/update.command`. 確認升級成功後再清理舊目錄.
 
-0.3.1 更新了 Hook. 若顯示 `modified` 或 `untrusted`, 請重新審閱並只核准你信任的 Hook. 重跑 `sh scripts/doctor.command`, 開新 Chat 依第 3 步驗證. 舊 Chat 可能仍使用先前的連線.
+0.4.0 沿用 0.3.1 的 Hook, 舊測試紀錄可直接讀取. 若顯示 `modified` 或 `untrusted`, 請重新審閱並只核准你信任的 Hook. 重跑 `sh scripts/doctor.command`, 開新 Chat 依第 3 步驗證. 舊 Chat 可能仍使用先前的連線.
 
-### 5. 移除
+### 5. 確認新版 Checks
+
+在新 Chat 請 Codex 比對兩份報表的來源並重算百分比. 確認側欄分別列出研究與資料驗證, 展開後可查看實際結果和參考資料. 人工驗收只適用於必須由你判定的項目. 請先核對預期結果, 再於自己的 Terminal 從外掛目錄執行 `python3 -I -B scripts/confirm.py --help`. [驗收方式](usage.md#verify-and-repeat-a-check)
+
+### 6. 移除
 
 在目前註冊的目錄執行 `sh scripts/uninstall.command`, 預設保留進度資料. 詳見[資料保存方式](../PRIVACY.md).

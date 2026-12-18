@@ -46,7 +46,7 @@ def dispatch(chat, action, payload):
     if BOUND and chat != BOUND:
         raise ValueError("Session mismatch")
     DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
-    return engine.apply(DATA / "plans.sqlite", chat, action, payload)
+    return engine.public_state(engine.apply(DATA / "plans.sqlite", chat, action, payload))
 
 
 def tab_path(chat):
@@ -143,11 +143,9 @@ def open_view(chat):
                         and self.headers.get_content_type() == "application/json"
                     ):
                         ids = json.loads(self.rfile.read(n))
-                        if isinstance(ids, dict) and set(ids) == {
-                            "plan",
-                            "step",
-                            "test",
-                        }:
+                        if isinstance(ids, dict) and set(ids) in (
+                            {"plan", "step", "check"}, {"plan", "step", "test"}
+                        ):
                             dispatch(chat, "rerun", ids)
                             return self.respond(200, {"queued": True})
             except (ValueError, TypeError):
@@ -168,10 +166,11 @@ def open_view(chat):
 TOOL = dict(
     name="progress",
     description="""Task Progress for multi-step work. Scope to current Codex chat. First call planning {title} before drafting steps. Before project work always resolve panel with a fresh inventory, including after a previous render. On Desktop inspect current chat tabs FIRST. Reuse the matching tracker, even after restart. Pass panel payload {tabs:[{providerTabId,url}]} for tracker candidates only. Never open twice or retry queued requests. Use panel to reopen. Include pending:true for a queued open or nativePresent:true for an existing native tracker. Only for an explicit background request on this task pass both background:true and userRequestedBackground:true. Never inherit this from prior tasks. cancel_planning clears abandoned drafts.
-create {id,title,steps:[{id,title,tests?:[{id,title,kind:unit|e2e,expected,command,safe?:boolean}]}]} 3-7 steps.
-step {plan,step,status,evidence?} pass requires proof. result {plan,step,test,run,revision,status,evidence} use actual named output.
-Statuses running,passed,failed,blocked,skipped. revise {plan,step,title?,tests?,invalidate?:[test IDs]}.
-rerun {plan,step,test} queues only. Consult progress skill.""",
+create {id,title,steps:[{id,title,checks?:[{id,title,kind,mode,expected,command?,safe?}]}]} 3-7 steps. Select checks per step only when useful. Prefer existing checks. Use exact test IDs for automated checks.
+unit, integration, e2e, regression require mode automated and command. visual, performance, security, review, validation, research use evidence or automated. manual requires human. Only mark automated checks safe if repeatable and isolated.
+step {plan,step,status,evidence?} requires all checks passed plus evidence. result {plan,step,check,run,revision,status,evidence,reference?} requires named output for automated or actual observation and separate reference for evidence. Human approval only through the user's terminal. Never confirm on their behalf.
+Statuses running,passed,failed,blocked,skipped. revise {plan,step,title?,checks?,invalidate?:[check IDs],remove?:[sorted IDs]}. Legacy tests/test are aliases, never count twice.
+rerun {plan,step,check} queues only. Consult progress skill.""",
     inputSchema={
         "type": "object",
         "properties": {
@@ -206,7 +205,7 @@ def rpc(method, params):
         return dict(
             protocolVersion=params.get("protocolVersion", "2025-06-18"),
             capabilities={"resources": {}, "tools": {}},
-            serverInfo=dict(name="task-progress", version="0.3.1"),
+            serverInfo=dict(name="task-progress", version="0.4.0"),
         )
     if method == "ping":
         return {}

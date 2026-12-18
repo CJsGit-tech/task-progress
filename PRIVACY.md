@@ -1,10 +1,10 @@
 # Privacy notice
 
-Task Progress 0.3.1 Public Beta · local macOS edition
+Task Progress 0.4.0 Public Beta · local macOS edition
 
 ## What stays on this Mac
 
-Task Progress uses a local SQLite database for each user's chat identifiers, plan and step names, test definitions, commands, evidence, timestamps, revision history and rerun requests. These records let the plugin restore work, display progress and reject stale results. The database is unencrypted. Protect your account and backups.
+Task Progress uses a local SQLite database for each user's chat identifiers, plan and step names, check definitions, commands, observations, references, manual confirmation records, timestamps, revision history and rerun requests. These records let the plugin restore work, display progress and reject stale results. The database is unencrypted. Protect your account and backups.
 
 The default file is `~/.codex/task-progress/plans.sqlite`. When using a custom Codex home, look under `$CODEX_HOME/task-progress/`. Enhanced installation also saves a copy of your original AGENTS.md and the managed instructions in this directory. Review the preview before opting in. Standard installation needs no edits to your instructions.
 

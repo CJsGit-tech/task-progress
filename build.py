@@ -19,7 +19,7 @@ FILES = [
         "PRIVACY.md", "CHANGELOG.md", "CONTRIBUTING.md", "ACCEPTANCE.md", "LICENSE",
         "assets/hero.png", "assets/screenshots/panel-light.png",
         "assets/screenshots/panel-dark-zh.png", "assets/demo/task-progress.webm",
-        "scripts/manage.py", "scripts/install.command", "scripts/update.command",
+        "scripts/confirm.py", "scripts/manage.py", "scripts/install.command", "scripts/update.command",
         "scripts/doctor.command", "scripts/uninstall.command",
         "status.py", "rollout.py",
         "docs/development.md",

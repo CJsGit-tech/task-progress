@@ -119,3 +119,57 @@ engine.apply(db,"a","step",dict(plan="p",step="a",status="passed",evidence="proo
         self.script("uninstall", "--purge", "--confirm-purge")
         self.assertFalse((self.data / "plans.sqlite").exists())
         self.assertEqual(self.rules.read_bytes(), b"Unrelated user text")
+
+    def test_ck24_upgrade_backup_restore(self):
+        """Simulate in-place updates. Optionally use the actual previous distribution."""
+        from contextlib import closing
+        import json
+        src = self.root / "market"
+        previous = os.environ.get("TASK_PROGRESS_031")
+        if previous:
+            shutil.copytree(previous, src)
+        else:
+            shutil.copytree(ROOT, src, ignore=shutil.ignore_patterns(".git", "node_modules", "dist"))
+            manifest = src / "plugins/task-progress/.codex-plugin/plugin.json"
+            manifest.write_text(json.dumps(dict(json.loads(manifest.read_text()), version="0.3.1")))
+        self.command("sh", src / "scripts/install.command")
+        store = self.data / "plans.sqlite"
+        self.command(sys.executable, "-B", "-c", """
+import sys, pathlib
+sys.path.insert(0,sys.argv[1])
+import engine
+db=pathlib.Path(sys.argv[2])
+for chat in ('fixture1', 'fixture2'):
+    check=dict(id='total',kind='unit',title='Total',expected='42',command='pytest')
+    plan=dict(id='old',title='Orders',steps=[dict(id=i,title=i,tests=[check]) for i in 'abc'])
+    engine.apply(db, chat, 'create', plan)
+    engine.apply(db, chat, 'result', dict(plan='old',step='a',test='total',
+        revision=1,run='first',status='passed',evidence='PASS total'))
+""", str(src/"plugins/task-progress"), str(store))
+        def rows(file):
+            with closing(sqlite3.connect(file)) as db:
+                self.assertEqual(db.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+                return db.execute("SELECT * FROM progress ORDER BY chat,id").fetchall()
+        backup = self.root / "backup.sqlite"
+        before = rows(store)
+        self.assertEqual(len(before), 2)
+        with closing(sqlite3.connect(store)) as db, closing(sqlite3.connect(backup)) as copy:
+            db.backup(copy)
+        self.assertEqual(rows(backup), before)
+        shutil.copytree(ROOT, src, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "node_modules", "dist"))
+        helper = self.data / "status.py"
+        old = helper.read_bytes()
+        helper.write_text("# custom user helper")
+        self.assertIn("Unrecognized status.py", self.command("sh", src/"scripts/update.command", fail=True))
+        helper.write_bytes(old)
+        self.command("sh", src/"scripts/update.command")
+        self.assertEqual(helper.read_bytes(), (ROOT/"status.py").read_bytes())
+        self.assertEqual(rows(store), before)
+        self.assertEqual(self.rules.read_bytes(), b"Unrelated user text")
+        root = self.home / "plugins/cache/task-progress-local/task-progress"
+        self.assertEqual([f.name for f in root.iterdir() if f.is_dir()], ["0.4.0"])
+        self.command("sh", src/"scripts/uninstall.command", "--purge", "--confirm-purge")
+        self.assertFalse(store.exists())
+        with closing(sqlite3.connect(backup)) as copy, closing(sqlite3.connect(store)) as db:
+            copy.backup(db)
+        self.assertEqual(rows(store), before)

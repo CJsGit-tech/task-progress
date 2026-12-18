@@ -1,13 +1,13 @@
 {
   "name": "task-progress",
-  "version": "0.3.1",
-  "description": "Track steps and verified test outcomes on this Mac.",
+  "version": "0.4.0",
+  "description": "Track steps and verified checks on this Mac.",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Task Progress",
-    "shortDescription": "Plans and verified tests",
+    "shortDescription": "Plans and verified checks",
     "category": "Productivity",
     "capabilities": [
       "Interactive"

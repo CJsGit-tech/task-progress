@@ -13,12 +13,27 @@ import time
 def summarize(body):
     plan = json.loads(body)
     steps = plan["steps"]
+    # This standalone reader cannot import the plugin. Mirror the legacy writer
+    # guard in engine.load_plan without updating the underlying database.
+    counts = Counter()
+    for step in steps:
+        for check in step.get("checks", step.get("tests", [])):
+            mode = check.get("mode", "automated")
+            status = check["status"]
+            if mode != "automated" and status == "passed":
+                last = check["history"][-1] if check["history"] else {}
+                proof = "confirmed" if mode == "human" else "reference"
+                if (last.get("mode") != mode or last.get("revision") != check["revision"]
+                        or last.get("status") != "passed" or not last.get(proof)):
+                    status = step["status"] = "blocked"
+                    plan["completed"] = None
+            counts[status] += 1
     return dict(
         title=plan["title"], updatedAt=plan["updatedAt"],
         completed=plan["completed"] is not None,
         steps=dict(Counter(step["status"] for step in steps)),
         total=len(steps),
-        tests=dict(Counter(t["status"] for s in steps for t in s["tests"])),
+        checks=counts, tests=counts,  # compatibility with 0.3.x callers
         queuedReruns=len(plan["requests"]),
     )
 

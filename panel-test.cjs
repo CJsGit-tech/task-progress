@@ -55,7 +55,7 @@ async function record(url,steps){
  await call('result',{...ids,revision:1,run:'fixture-before',status:'failed',evidence:test(false)});
  await banner('Needs attention');
  await pause(1800);
- await page.getByText('Reject an incorrect meal').click();
+ await page.getByText('Rerun',{exact:true}).waitFor();
  await pause(3000);
  await page.screenshot({path:'assets/screenshots/panel-light.png',fullPage:true});
  await page.emulateMedia({colorScheme:'dark'});
@@ -66,13 +66,13 @@ async function record(url,steps){
  await page.locator('#locale').click();
  await page.getByText('Rerun',{exact:true}).click();
  await page.getByText(/Queued for/).first().waitFor();
- assert.deepEqual((await call('state')).requests,[ids]);
+ assert.deepEqual((await call('state')).requests,[{...ids,check:ids.test}]);
  await pause(3000);
  const output=test(true);
  await call('result',{...ids,revision:1,run:'fixture-after',status:'passed',evidence:output});
- await page.getByText('1/1 tests passed').waitFor();
+ await page.getByText('1/1 checks passed').waitFor();
  await page.getByText('Reject an incorrect meal').click();
- await page.getByText('Run history · 2').click();
+ await page.getByText('Check history · 2').click();
  await pause(4000);
  await call('step',{...ids,status:'passed',evidence:output});
  await call('step',{plan:ids.plan,step:'verify',status:'running'});
@@ -84,12 +84,76 @@ async function record(url,steps){
  await context.close();
  await video.saveAs('assets/demo/task-progress.webm');
 }
+async function checkMatrix(page){
+ const kinds=['unit','integration','e2e','regression','visual','performance','security','review','validation','research','manual'];
+ const names=['單元','整合','端到端','回歸','視覺','效能','安全','審查','驗證','研究','人工'];
+ const checks=kinds.map((kind,i)=>({
+   id:kind,kind,title:'Inspect '+kind,expected:'A verified outcome',
+   ...(i<4?{command:'python3 -B -m unittest -v'}:{})
+ }));
+ const target={plan:'checks',step:'sources',check:'research'};
+ await call('create',{id:target.plan,title:'Check matrix',steps:[
+   {id:'suite',title:'Automated tests',checks:checks.slice(0,4)},
+   {id:'sources',title:'Evidence checks',checks:checks.slice(4,-1)},
+   {id:'signoff',title:'Confirm delivery',checks:checks.slice(-1)}
+ ]});
+ await call('step',{plan:'checks',step:'suite',status:'running'});
+ const reference='report/2026 <img src=x>';
+ await call('result',{...target,revision:1,run:'review',status:'passed',evidence:'Totals match',reference});
+ await call('result',{...target,check:'visual',revision:1,run:'viewport',status:'blocked',evidence:'Device unavailable'});
+ const current=page.locator('main>section');
+ const row=kind=>current.locator('details:has(>summary >[data-kind="'+kind+'"])');
+ await current.getByText('1/11 checks passed').waitFor();
+ assert.equal(await current.locator(':scope > details[open]').count(),3);
+ assert.equal(await row('visual').getAttribute('open'),'');
+ assert.equal(await row('manual').getAttribute('open'),'');
+ await row('manual').getByText('Awaiting confirmation').waitFor();
+ await row('manual').getByText('python3 -I -B scripts/confirm.py --help').waitFor();
+ assert.equal(await row('manual').locator('button').count(),0);
+ await row('unit').locator(':scope > summary').click();
+ await row('unit').getByText('Copy command').waitFor();
+ await row('unit').getByText('Rerun',{exact:true}).waitFor();
+ const research=row('research');
+ await research.locator(':scope > summary').click();
+ await research.getByText('Totals match',{exact:true}).first().waitFor();
+ await research.getByText(reference,{exact:true}).first().waitFor();
+ assert.equal(await research.locator('img, code').count(),0);
+ await research.getByText('Check history · 1').click();
+ assert.equal(await research.getByText(reference,{exact:true}).count(),2);
+ await row('visual').locator(':scope > summary').click();
+ console.log('PASS CK-16 and CK-17 mixed evidence, waiting, blocked, running and preserved disclosure state');
+ for(const colorScheme of ['light','dark']){
+   await page.emulateMedia({colorScheme});
+   for(const chinese of [false,true]){
+     const labels=await current.locator('.kind').allTextContents();
+     assert.deepEqual(labels,chinese?names:kinds);
+     await research.getByText(chinese?'重新查核':'Recheck',{exact:true}).waitFor();
+     await current.getByText(chinese?'1/11 項檢查通過':'1/11 checks passed').waitFor();
+     assert.equal(await row('visual').getAttribute('open'),null);
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+     await page.locator('#locale').click();
+   }
+ }
+ console.log('PASS CK-19 11 labels in English and Traditional Chinese in light and dark');
+ await research.getByText('Recheck',{exact:true}).click();
+ await research.getByText('Queued for the next Codex sync.').waitFor();
+ const queued=(await call('state')).requests;
+ assert.equal(queued.length,1);
+ assert.deepEqual([queued[0].plan,queued[0].step,queued[0].test],['checks','sources','research']);
+ assert.equal(await research.getByText('Recheck',{exact:true}).isDisabled(),true);
+ console.log('PASS CK-18 rerun, evidence recheck and human-only confirmation');
+}
 (async()=>{
  start();
  await rpc('initialize',{protocolVersion:'2025-06-18'});
  assert.ok((await rpc('tools/list',{})).tools.some(t=>t.name==='show_progress'));
  const steps=[{id:'setup',title:'Prepare the order'},{id:'pickup',title:'Verify restaurant pickup',tests:[{id:ids.test,title:'Reject an incorrect meal',kind:'unit',safe:true,expected:'Wrong meal is rejected',command:'python3 -B -m unittest -v'}]},{id:'verify',title:'Review the delivery'}];
+ const planning=await call('planning',{title:'Prepare the first order'});
+ assert.equal(planning.tabAction,'inspect');
+ assert.equal(planning.openInCodex,null);
  const first=await call('panel',{tabs:[]});
+ assert.equal(first.tabAction,'open');
+ await call('cancel_planning');
  const {url}=first;
  assert.equal(first.recentRender,false);
  assert.equal((await call('panel')).recentRender,false);
@@ -101,7 +165,7 @@ async function record(url,steps){
  await preview.setContent('<h1>Existing preview</h1>');
  const page=await context.newPage();
  page.setDefaultTimeout(9000);
- await page.goto(url);
+ await page.goto(first.openInCodex.target.url);
  const activity=page.locator('#activity');
  const waitActivity=text=>activity.getByText(text).first().waitFor();
  await page.getByText('Waiting for a multi-step task in this chat.').waitFor();
@@ -136,7 +200,7 @@ async function record(url,steps){
  await waitActivity('Next · Review the delivery');
  await call('result',{...ids,run:'first',revision:1,status:'failed',evidence:test(false)});
  await waitActivity('Needs attention');
- await page.getByText('Reject an incorrect meal').first().click();
+ await page.getByText('Rerun',{exact:true}).first().waitFor();
  await page.getByText('Not verified · failed').waitFor();
  assert.equal(await page.locator('body').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
  await page.locator('#locale').click();
@@ -151,7 +215,7 @@ async function record(url,steps){
  if(process.argv[2] && process.argv[2]!=="--demo")await page.screenshot({path:process.argv[2],fullPage:true});
  await page.getByText('Rerun',{exact:true}).first().click();
  await page.getByText(/Queued for/).first().waitFor();
- assert.deepEqual((await call('state')).requests,[ids]);
+ assert.deepEqual((await call('state')).requests,[{...ids,check:ids.test}]);
  await assert.rejects(call('step',{...ids,status:'passed',evidence:'premature'}));
  await stop();
  await page.getByText('Offline',{exact:true}).waitFor();
@@ -178,7 +242,7 @@ async function record(url,steps){
  assert.equal(same.openInCodex.target.tabId,'tracker');
  assert.deepEqual(context.pages(),[preview,page]);
  assert.equal(await preview.locator('h1').innerText(),'Existing preview');
- await page.getByText('1/1 tests passed').first().waitFor();
+ await page.getByText('1/1 checks passed').first().waitFor();
  await call('step',{...ids,status:'passed',evidence:pass.evidence});
  await page.getByText('2/3 steps complete').waitFor();
  assert.equal(await page.locator('main>section>details[open]').count(),0);
@@ -222,6 +286,8 @@ async function record(url,steps){
  await replacement.goto(missing.openInCodex.target.url);
  await replacement.getByText('New ordinary task',{exact:true}).first().waitFor();
  assert.deepEqual(context.pages(),[preview,replacement]);
+ console.log('PASS CK-23 real browser tab creation, restart, five follow-ups in one tab and fresh task after dismissal');
+ await checkMatrix(replacement);
  console.log('PASS browser live update, real unittest fail/pass, queue, restart, offline state, dedupe, smart expansion, isolation');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
  if(browser)await browser.close();

@@ -1,5 +1,6 @@
 """Manage one dedicated local marketplace. Never trust a hook automatically."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -175,7 +176,11 @@ def run():
     DATA.mkdir(parents=True, mode=0o700, exist_ok=True)
     helper = (ROOT / "status.py").read_bytes()
     if HELPER.exists() and read(HELPER) != helper:
-        require(old and read(old / "status.py") == read(HELPER),
+        # A fast-forward updates the registered checkout in place, including status.py.
+        previous = hashlib.sha256(read(HELPER)).hexdigest()
+        known_031 = "ffdc92c4d30585594c18e5b77f243bb1c1a7d74f0bdb8d90b1d34c46be757092"
+        require(old and (read(old / "status.py") == read(HELPER) or
+                         (args.action == "update" and previous == known_031)),
                 "Unrecognized status.py. Back it up and move it before retrying.")
     moving = old and old != ROOT
     if moving:

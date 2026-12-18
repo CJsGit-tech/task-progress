@@ -11,6 +11,9 @@ TTL = 14 * 86400
 PLANNING_TTL = 180
 STATES = {"running", "passed", "failed", "blocked", "skipped"}
 OPEN = {"failed", "blocked", "skipped"}
+AUTOMATED = {"unit", "integration", "e2e", "regression"}
+KINDS = AUTOMATED | {"visual", "performance", "security", "manual", "review",
+                     "validation", "research"}
 MASK = "[REDACTED]"
 _CREDENTIALS = re.compile(
     r"""(?ix)
@@ -42,7 +45,7 @@ def field(data, key, limit=1024):
         f"{key} must be nonempty text up to {limit} characters",
     )
     value = value.strip()
-    return redact(value) if key in ("title", "expected", "command", "evidence") else value
+    return redact(value) if key in ("title", "expected", "command", "evidence", "reference") else value
 
 
 def find(items, key):
@@ -63,14 +66,46 @@ def items(data, key, make):
     return result
 
 
+def normalize(data):
+    """Accept both vocabularies at the boundary. Keep one on-disk representation."""
+    data = dict(data)
+    for new, old in (("checks", "tests"), ("check", "test")):
+        if new in data:
+            require(old not in data or data[old] == data[new], f"Conflicting {new} and {old}")
+            data[old] = data.pop(new)
+    return data
+
+
+def public_state(state):
+    """Expose new names while retaining legacy clients and stored histories."""
+    for plan in state["plans"]:
+        for step in plan["steps"]:
+            step["checks"] = step["tests"]
+            for check in step["checks"]:
+                check.setdefault("mode", "automated")
+    for request in state["requests"]:
+        request["check"] = request["test"]
+    return state
+
+
 def make_test(data):
     kind = field(data, "kind").lower()
-    require(kind in ("unit", "e2e"), "Expected unit or e2e")
-    command = field(data, "command", 4096)
+    require(kind in KINDS, "Unknown check kind")
+    default = "human" if kind == "manual" else "automated" if kind in AUTOMATED else "evidence"
+    mode = data.get("mode", default)
+    require(mode in ("automated", "evidence", "human"), "Unknown verification mode")
+    require((kind == "manual") == (mode == "human"), "Manual checks require human verification")
+    require(kind not in AUTOMATED or mode == "automated", "Test kinds require automated output")
+    require(type(data.get("safe", False)) is bool, "Expected a boolean safe flag")
+    require(mode == "automated" or not data.get("safe"), "Only automated checks can auto-run")
+    require(mode == "automated" or not data.get("command"), "Commands require automated mode")
+    command = field(data, "command", 4096) if mode == "automated" else ""
+
     return dict(
         id=field(data, "id"),
         title=field(data, "title"),
         kind=kind,
+        mode=mode,
         expected=field(data, "expected"),
         command=command,
         safe=data.get("safe") is True and MASK not in command,
@@ -83,6 +118,7 @@ def make_test(data):
 
 
 def make_step(data):
+    data = normalize(data)
     return dict(
         id=field(data, "id"),
         title=field(data, "title"),
@@ -151,11 +187,14 @@ def revise(plan, step, data):
             test["id"] in affected
             # Two different credentials can produce identical masked commands.
             or ("tests" in data and MASK in test["command"])
+            or test.get("mode", "automated") != old.get("mode", "automated")
             or any(
                 test[k] != old[k]
                 for k in ("title", "kind", "command", "expected", "safe")
             )
         ):
+            test.pop("reference", None)
+            test.pop("confirmed", None)
             test.update(
                 history=old["history"],
                 revision=plan["generation"],
@@ -168,12 +207,13 @@ def revise(plan, step, data):
     step.update(tests=tests, status="running", evidence="")
     if "title" in data:
         step["title"] = field(data, "title")
+    retained = {t["id"] for t in tests if t["revision"] != plan["generation"]}
     plan["requests"] = [
-        r for r in plan["requests"] if r["step"] != step["id"] or r["test"] in ids
+        r for r in plan["requests"] if r["step"] != step["id"] or r["test"] in retained
     ]
 
 
-def change(plan, action, data, stamp):
+def change(plan, action, data, stamp, *, human=False):
     sid = field(data, "step")
     if action == "revise" and not any(s["id"] == sid for s in plan["steps"]):
         require(len(plan["steps"]) < 7, "Split work into another plan")
@@ -209,8 +249,13 @@ def change(plan, action, data, stamp):
     else:
         require(action in ("result", "rerun"), "Unknown action")
         test = find(step["tests"], field(data, "test"))
+        mode = test.get("mode", "automated")
+        if human:
+            require(mode == "human" and data.get("status") == "passed",
+                    "Only manual checks can be confirmed")
         request = dict(plan=plan["id"], step=sid, test=test["id"])
         if action == "rerun":
+            require(mode != "human", "Manual confirmation cannot be queued")
             if request in plan["requests"]:
                 return False
             plan["requests"].append(request)
@@ -230,7 +275,15 @@ def change(plan, action, data, stamp):
             ):
                 return False
             evidence = field(data, "evidence", 8192) if status != "running" else ""
-            if status == "passed":
+            details = {}
+            if mode == "evidence" and (status == "passed" or data.get("reference")):
+                reference = field(data, "reference", 4096)
+                require(reference != MASK and evidence != MASK, "Supply public evidence")
+                details["reference"] = reference
+            if status == "passed" and mode == "human":
+                require(human, "Use the human confirmation channel")
+                details["confirmed"] = True
+            if status == "passed" and mode == "automated":
                 require(
                     proves_pass(test, evidence) and proves_pass(test, data["evidence"]),
                     "Provide matching named test output",
@@ -239,13 +292,17 @@ def change(plan, action, data, stamp):
                 dict(
                     status=status,
                     evidence=evidence,
+                    mode=mode,
+                    **details,
                     run=run,
                     revision=test["revision"],
                     at=stamp,
                 )
             )
             if test["status"] != "failed" or status not in ("blocked", "skipped"):
-                test.update(status=status, evidence=evidence)
+                test.pop("reference", None)
+                test.pop("confirmed", None)
+                test.update(status=status, evidence=evidence, **details)
             test["at"] = stamp
             if request in plan["requests"] and status != "running":
                 plan["requests"].remove(request)
@@ -260,12 +317,41 @@ def change(plan, action, data, stamp):
     return True
 
 
+def load_plan(body):
+    """A legacy writer cannot certify a reference or human approval."""
+    plan = json.loads(body)
+    for step in plan["steps"]:
+        for check in step["tests"]:
+            mode = check.get("mode", "automated")
+            if mode == "automated" or check["status"] != "passed":
+                continue
+            last = check["history"][-1] if check["history"] else {}
+            proof = "confirmed" if mode == "human" else "reference"
+            if (last.get("mode") != mode or last.get("revision") != check["revision"]
+                    or last.get("status") != "passed" or not last.get(proof)):
+                check.update(status="blocked", evidence="Missing current verification")
+                check.pop(proof, None)
+                step.update(status="blocked", evidence="")
+                plan["completed"] = None
+    return plan
+
+
 def apply(db_path, chat, action, payload):
+    return _apply(db_path, chat, action, payload)
+
+
+def confirm(db_path, chat, payload):
+    """Only for the dedicated user confirmation path, never expose as an MCP action."""
+    return _apply(db_path, chat, "result", payload, human=True)
+
+
+def _apply(db_path, chat, action, payload, *, human=False):
     """Serialize each transition with its snapshot. Only chat-bound data leaves the store."""
     require(
         isinstance(chat, str) and chat.strip() and isinstance(payload, dict),
         "Invalid chat or payload",
     )
+    payload = normalize(payload)
     with closing(sqlite3.connect(db_path, timeout=10)) as db, db:
         db.execute("PRAGMA secure_delete=ON")
         db.execute("BEGIN IMMEDIATE")
@@ -302,11 +388,11 @@ def apply(db_path, chat, action, payload):
             )
             event = field(payload, "event") if "event" in payload else None
             if row:
-                plan = json.loads(row[0])
+                plan = load_plan(row[0])
                 updated = (
                     action != "create"
                     and event not in plan["events"]
-                    and change(plan, action, payload, stamp)
+                    and change(plan, action, payload, stamp, human=human)
                 )
             else:
                 require(action == "create", "Plan not found in this chat")
@@ -339,7 +425,7 @@ def apply(db_path, chat, action, payload):
                     (chat, pid, completed, json.dumps(plan), chat),
                 )
         plans = [
-            json.loads(row[0])
+            load_plan(row[0])
             for row in db.execute(
                 "SELECT body FROM progress WHERE chat=? ORDER BY position DESC", (chat,)
             )

@@ -2,19 +2,29 @@
 
 # Task Progress
 
-**0.3.1 Public Beta · macOS · MIT** · [繁體中文安裝教學](docs/installation.md#繁體中文快速安裝)
+**0.4.0 Public Beta · macOS · MIT** · [繁體中文安裝教學](docs/installation.md#繁體中文快速安裝)
 
-See what Codex is doing, which tests failed, and what still needs verification. Task Progress keeps a separate checklist for each task in a chat. A failed required check keeps its step open.
+See what Codex is doing, which checks failed, and what still needs verification. Task Progress keeps a separate checklist for each task in a chat. A failed required check keeps its step open.
 
-[Watch the 34-second demo](assets/demo/task-progress.webm) · [Usage](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](PRIVACY.md)
+[Watch the 35-second demo](assets/demo/task-progress.webm) · [Usage](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](PRIVACY.md)
 
-## What changed in 0.3.1
+## Checks in 0.4.0
+
+Codex chooses checks for each step. A setup step can have none. A checkout change might need a unit test for a calculation, a visual check for a clipped button and an E2E test for the purchase. A research task can cite the original report and independently recalculate a number.
+
+- **Automated** checks use named test output. Unit, integration, E2E and regression checks require it.
+- **Evidence-based** checks pair an observation with a reference. Visual, performance, security, review, validation and research can also use automated checks.
+- **Manual** checks require [your confirmation](docs/usage.md#verify-and-repeat-a-check) from a separate terminal. Codex cannot approve them through MCP.
+
+Old test histories remain readable. [See all 11 kinds](docs/usage.md#how-codex-chooses-checks).
+
+## Sidebar behavior
 
 Before an ordinary multi-step task or a follow-up, Codex checks the current chat’s sidebar. It reuses the existing tracker or requests one on the right if none is open or queued. Other previews stay open. Closing the tracker keeps it closed for the rest of that task.
 
 To skip the sidebar for one task, say **“Run this task in the background.”** The next ordinary task checks again. Passive status checks never switch chats.
 
-Already using 0.3.0? [Update your installation](docs/installation.md#upgrades-and-troubleshooting) and review the changed hook.
+Already using 0.3.x? [Update your installation](docs/installation.md#upgrades-and-troubleshooting) and check hook status.
 
 ## Screenshots
 

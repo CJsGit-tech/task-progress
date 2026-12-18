@@ -19,7 +19,7 @@ SOURCE = build.FILES + [Path(x) for x in (
     "package.json", "package-lock.json", "panel-test.cjs", "live.py", "build.py",
     "release_check.py", "test_beta.py", "test_build.py", "test_engine.py", "test_hook.py",
     "test_host.py", "test_installer.py", "test_native.py", "test_protocol.py",
-    "test_rollout.py", "test_security.py", "test_status.py",
+    "test_rollout.py", "test_security.py", "test_status.py", "test_checks.py", "test_selection.py", "test_confirm.py",
 )]
 PRIVATE = re.compile(rb"/[U]sers/[^/\s]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
                      rb"(?:sk-|ghp_|github_pat_)[a-zA-Z0-9_-]{24,}|"

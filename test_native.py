@@ -31,6 +31,27 @@ class Panel(unittest.TestCase):
         )
         dispatch.assert_called_once_with("state", {})
 
+    def test_native_check_controls(self):
+        doc = native.handle("resources/read", {"uri": native.URI}, None)["contents"][0]["text"]
+        self.assertIn("version:'0.4.0'", doc)
+        self.assertIn("Recheck", doc)
+        self.assertIn("等待人工確認", doc)
+        self.assertIn("scripts/confirm.py --help", doc)
+        dispatch = Mock()
+        self.assertTrue(call("panel_rerun", dict(plan="a", step="b", test="c", confirmed=True), dispatch)["isError"])
+        dispatch.assert_not_called()
+
+    def test_native_check_alias(self):
+        schema = native.tools[2]["inputSchema"]
+        self.assertEqual(schema["oneOf"], [{"required": ["check"]}, {"required": ["test"]}])
+        args = dict(plan="p", step="s", check="t")
+        dispatch = Mock(return_value={})
+        for invalid in (dict(plan="p", step="s"), dict(args, test="other")):
+            self.assertTrue(call("panel_rerun", invalid, dispatch)["isError"])
+        dispatch.assert_not_called()
+        call("panel_rerun", args, dispatch)
+        dispatch.assert_called_once_with("rerun", args)
+
     def test_no_cross_chat_fallback(self):
         dispatch = Mock(side_effect=RuntimeError("internal details"))
         self.assertTrue(call("panel_state", {"chat": "other"}, dispatch)["isError"])
